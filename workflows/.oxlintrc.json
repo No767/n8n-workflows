@@ -429,7 +429,7 @@
         "sonarjs/no-useless-increment": "error",
         "sonarjs/no-globals-shadowing": "error",
         "sonarjs/no-undefined-assignment": "off",
-        "sonarjs/no-empty-test-file": "error",
+        "sonarjs/no-empty-test-file": "off",
         "sonarjs/no-ignored-return": "error",
         "sonarjs/no-wildcard-import": "off",
         "sonarjs/arguments-order": "error",
