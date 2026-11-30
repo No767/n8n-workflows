@@ -3,7 +3,7 @@ python = "3.14.10"
 uv = "0.13.10"
 
 node = "26.13.1"
-pnpm = "12.23.0"
+pnpm = "12.25.1"
 
 jq = "1.8.2"
 yq = "4.54.3"
@@ -30,8 +30,8 @@ pin = true
 [env]
 UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }
 
-NGINX_VERSION = "1.30.5-alpine-slim@sha256:1dcab0ce2a09f2f162804e5d06198736fd064d757e024d64f11d6bd57ee753f0"
-GIXY_NEXT_VERSION = "7.0.1@sha256:810fbc5ab6a88b24d7424974f258780e6ce5ee7469c20dbb2523cbe1dcd07863"
+NGINX_VERSION = "1.30.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc"
+GIXY_NEXT_VERSION = "0.13.0@sha256:b8ca316dd29196eb749d35f64abe9548bcf59cd29f828feb4a1407ec53ecd4e0"
 
 [tasks."docker:up"]
 alias = ["up"]
@@ -98,6 +98,7 @@ run = "dprint check"
 
 [tasks."configs:check"]
 description = "Checks configs"
+run = [{ task = "configs:lint" }, { task = "configs:format" }]
 
 [tasks."scripts:lint"]
 description = "Lints all bash scripts via Shellcheck"
