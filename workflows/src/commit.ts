@@ -127,12 +127,12 @@ export default function commit(): N8nItem<
     const columns: LedgerColumns = {
       asana_gid: row.asana_gid,
       asana_state: row.asana_state,
-      asana_written: writtenColumn(row.asana_written, row.asana_state !== "none"),
+      asana_written: writtenColumn(row.asana_state === "none" ? undefined : row.asana_written),
       assignment_id: row.assignment_id,
       canvas_key: row.canvas_key,
       course_id: row.course_id,
       gcal_state: row.gcal_state,
-      gcal_written: writtenColumn(row.gcal_written, row.gcal_state === "live"),
+      gcal_written: writtenColumn(row.gcal_state === "live" ? row.gcal_written : undefined),
       gone_since: dateColumn(row.gone_since),
       item_fp: row.item_fp,
       last_error: row.last_error ?? "",
@@ -187,7 +187,7 @@ export default function commit(): N8nItem<
 function comparableColumn(value: unknown): string {
   if (typeof value === "number") return String(value);
   if (typeof value !== "string") return "";
-  return /^\d{4}-\d\d-\d\dT/.test(value) ? Temporal.Instant.from(value).toString() : value;
+  return /^\d{4}-\d\d-\d\dT/u.test(value) ? Temporal.Instant.from(value).toString() : value;
 }
 
 function dateColumn(value: string | undefined): null | string {
@@ -195,6 +195,6 @@ function dateColumn(value: string | undefined): null | string {
   return value ?? null;
 }
 
-function writtenColumn(value: unknown, live: boolean): string {
-  return live && value !== undefined ? JSON.stringify(value) : "";
+function writtenColumn(value: unknown): string {
+  return value === undefined ? "" : JSON.stringify(value);
 }

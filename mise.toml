@@ -123,7 +123,10 @@ run = [{ task = "scripts:lint" }, { task = "scripts:format" }]
 description = "Lints the TS codebase of the workflows"
 env._.path = "{{ config_root }}/workflows/node_modules/.bin"
 dir = "{{ config_root }}/workflows"
-run = ["oxlint --type-aware --type-check --deny-warnings src"]
+run = [
+  "oxlint --type-aware --type-check --deny-warnings src",
+  "eslint src --cache --cache-location .eslintcache --max-warnings 0",
+]
 
 [tasks."workflows:format"]
 description = "Formats the TS codebase of the workflows"
