@@ -16,7 +16,7 @@ ntfy:
 
 n8n:
   workflows:
-    check: CanvasCheckWf001
-    sync: CanvasSyncWf0001
     alert: CanvasAlertWf001
+    sync: CanvasSyncWf0001
+    check: CanvasCheckWf001
     init: CanvasInitWf0001
