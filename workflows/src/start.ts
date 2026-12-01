@@ -21,7 +21,7 @@ export default function start(): N8nItem<StartOutput>[] {
     .map((item) => item.json)
     .filter(
       (row) =>
-        row.canvas_key && CONFIG.courses.some(([courseId]) => courseId === Number(row.course_id)),
+        !!row.canvas_key && CONFIG.courses.some(([courseId]) => courseId === Number(row.course_id)),
     );
 
   return [
@@ -61,13 +61,13 @@ export default function start(): N8nItem<StartOutput>[] {
         },
         wakeKeys: ledger
           .filter(
-            (row) => row.wake_at && Temporal.Instant.compare(row.wake_at, clock.toInstant()) <= 0,
+            (row) => !!row.wake_at && Temporal.Instant.compare(row.wake_at, clock.toInstant()) <= 0,
           )
           .map((row) => row.canvas_key),
         watched: ledger
           .filter(
             (row) =>
-              row.asana_gid &&
+              !!row.asana_gid &&
               (row.asana_state === "hand_completed" ||
                 (row.asana_state === "live" && row.lifecycle !== "done")),
           )

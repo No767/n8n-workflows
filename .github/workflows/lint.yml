@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-26.04
 
     env:
+      ESLINT_CACHE_DIR: /tmp/.eslintcache
+
       SHELLCHECK_VERSION: 0.11.0
       YAMLLINT_VERSION: 1.38.0
 
@@ -84,6 +86,15 @@ jobs:
           sudo install -m 0755 /tmp/tailscale /usr/bin/
           sudo install -m 0755 /tmp/tailscaled /usr/sbin/
 
+      - name: Restore ESLint cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.ESLINT_CACHE_DIR }}
+          key: eslint-${{ runner.os }}-${{ hashFiles('workflows/eslint.config.js') }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('workflows/eslint.config.js') }}
+            eslint-${{ runner.os }}
+
       - name: Install dependencies
         working-directory: workflows
         run: |
@@ -124,6 +135,11 @@ jobs:
         working-directory: workflows
         run: |
           pnpm exec oxlint --type-check --type-aware --deny-warnings src
+
+      - name: Check Typescript codebase via ESLint
+        working-directory: workflows
+        run: |
+          pnpm exec eslint src --cache --cache-location $ESLINT_CACHE_DIR --max-warnings 0
 
       - name: Check for formatting
         uses: dprint/check@7dc032d8874778fc024f6f9b4a7e6d896782c330 # v2.5

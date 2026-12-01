@@ -28,9 +28,9 @@ export default function decide(): N8nItem<MetaRow | { order: Order }>[] {
       (assignment): SnapshotItem => {
         const submission = assignment.submission ?? {};
         const description = (assignment.description ?? "")
-          .replaceAll(/<[^<>]*>/g, " ")
+          .replaceAll(/<[^<>]*>/gu, " ")
           .replaceAll("&nbsp;", " ")
-          .replaceAll(/\s+/g, " ")
+          .replaceAll(/\s+/gu, " ")
           .trim();
         return {
           course_id: assignment.course_id,
@@ -44,7 +44,7 @@ export default function decide(): N8nItem<MetaRow | { order: Order }>[] {
               assignment.due_at,
               assignment.unlock_at,
               assignment.lock_at,
-              assignment.submission_types.toSorted(),
+              assignment.submission_types.toSorted((first, second) => (first < second ? -1 : 1)),
               assignment.published,
               sha256(description),
               submission.excused === true,

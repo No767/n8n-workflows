@@ -4,10 +4,10 @@ import { isDeepStrictEqual } from "node:util";
 
 interface DueShape {
   asana: AsanaDates;
-  date: Temporal.PlainDate; // the date it shows on
+  date: Temporal.PlainDate;
   gcal: { end: Record<string, string>; start: Record<string, string> };
   kind: "endOfDay" | "timedAllDay" | "timedBlock";
-  opensAt?: string; // a timedBlock's start
+  opensAt?: string;
   titleSuffix?: string;
 }
 
@@ -57,8 +57,10 @@ const PRIORITY_STEPS: [number, Priority][] = [
   [0, "critical"],
   [1, "high"],
   [20, "medium"],
-]; // at most this many days left, else low
-const ASANA_STATES = new Set<string>(["hand_completed", "hand_deleted", "live", "none"]);
+];
+const ASANA_STATES: readonly AsanaState[] = ["hand_completed", "hand_deleted", "live", "none"];
+const LIFECYCLES: readonly Lifecycle[] = ["done", "gone", "missed", "none", "open"];
+const SECTIONS: readonly Section[] = ["class", "matched", "missed"];
 const DONE_STATES = new Set<string | undefined>(["pending_review", "submitted"]);
 const HAND_CHANGES = new Map<string, AsanaState>([
   ["hand_completed/absent", "hand_deleted"],
@@ -145,7 +147,7 @@ class Item {
   readonly course: CourseConfig;
   readonly due: DueShape;
   readonly dueLocal: Temporal.ZonedDateTime;
-  readonly event: CalendarEvent; // without its id and reminders
+  readonly event: CalendarEvent;
   readonly lifecycle: "done" | "missed" | "open";
   readonly notes: string;
   readonly task: AsanaWritten;
@@ -166,7 +168,7 @@ class Item {
     const idPrefix = eventId([this.assignment.course_id, this.assignment.id].join(":"));
     return slots.map(([slot, at, priority]) => ({
       at: at.toString(),
-      id: `${idPrefix}-${slot}-${at.toString().slice(0, 16).replaceAll(/\D/g, "")}`,
+      id: `${idPrefix}-${slot}-${at.toString().slice(0, 16).replaceAll(/\D/gu, "")}`,
       priority,
       slot,
     }));
@@ -261,7 +263,7 @@ class Item {
     if (this.lifecycle === "missed" || (this.lifecycle === "done" && storedSection === "missed"))
       return "missed";
     return this.course.match &&
-      new RegExp(this.course.match.pattern, "i").test(this.assignment.name)
+      new RegExp(this.course.match.pattern, "iu").test(this.assignment.name)
       ? "matched"
       : "class";
   }
@@ -391,11 +393,10 @@ class Row {
     course: CourseConfig | undefined,
     run: { asanaSeen: Map<string, TaskSeen>; now: string },
   ) {
+    /* oxlint-disable typescript/no-unsafe-type-assertion -- commit.ts writes the JSON columns with JSON.stringify from these types. */
     const stored: LedgerRow = {
       asana_gid: raw.asana_gid ?? "",
-      asana_state: ASANA_STATES.has(raw.asana_state ?? "")
-        ? (raw.asana_state as AsanaState)
-        : "none",
+      asana_state: ASANA_STATES.find((state) => state === raw.asana_state) ?? "none",
       asana_written: parseJson(raw.asana_written) as AsanaWritten | undefined,
       gcal_state: raw.gcal_state === "live" ? "live" : "none",
       gcal_written: parseJson(raw.gcal_written) as CalendarEvent | undefined,
@@ -403,12 +404,14 @@ class Row {
         ? Temporal.Instant.from(raw.gone_since).toString({ smallestUnit: "second" })
         : undefined,
       item_fp: raw.item_fp ?? "",
-      lifecycle: (raw.lifecycle ?? "none") as Lifecycle,
+      lifecycle: LIFECYCLES.find((lifecycle) => lifecycle === raw.lifecycle) ?? "none",
       ntfy: (parseJson(raw.ntfy) as Reminder[] | undefined) ?? [],
       retry_count: Number(raw.retry_count) || 0,
-      section: (raw.section ?? "") as Section,
+      section: SECTIONS.find((section) => section === raw.section) ?? "",
       title: raw.title ?? "",
     };
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
+
     const seen = run.asanaSeen.get(stored.asana_gid);
     const asanaState =
       (seen === "completed" && stored.asana_written?.completed
@@ -442,7 +445,7 @@ class Row {
   }
 
   actions(): RowAction[] {
-    const { item, now, plan, stored, wanted } = this;
+    const { item, now, stored, wanted } = this;
     const task = new TaskPlanner(this);
     const event = new EventPlanner(this);
     if (this.skipped) {
@@ -453,11 +456,11 @@ class Row {
         : [];
     }
     if (!item) {
-      plan.row.gone_since = stored.gone_since ?? now;
-      const confirmAt = Temporal.Instant.from(plan.row.gone_since).add(GONE_CONFIRM);
-      plan.drop = Temporal.Instant.compare(now, confirmAt) >= 0;
-      plan.row.wake_at = plan.drop ? undefined : confirmAt.toString(); // the confirming full read
-      if (!plan.drop) return [];
+      this.plan.row.gone_since = stored.gone_since ?? now;
+      const confirmAt = Temporal.Instant.from(this.plan.row.gone_since).add(GONE_CONFIRM);
+      this.plan.drop = Temporal.Instant.compare(now, confirmAt) >= 0;
+      this.plan.row.wake_at = this.plan.drop ? undefined : confirmAt.toString();
+      if (!this.plan.drop) return [];
       return [
         ...task.delete(),
         ...event.delete(),
@@ -466,8 +469,8 @@ class Row {
     }
     const lockAt = item.assignment.lock_at;
     const reminders = CONFIG.ntfy.enabled ? new ReminderPlanner(this, item) : undefined;
-    plan.row.ntfy = reminders?.pending ?? stored.ntfy;
-    plan.row.wake_at = [
+    this.plan.row.ntfy = reminders?.pending ?? stored.ntfy;
+    this.plan.row.wake_at = [
       ...(wanted.has("event") && lockAt && Temporal.Instant.compare(lockAt, now) > 0
         ? [Temporal.Instant.from(lockAt).add(LOCK_GRACE)]
         : []),
@@ -496,7 +499,7 @@ class RunPlan {
   readonly #cut: string[] = [];
   readonly #plans: Plan[] = [];
 
-  add(plan: Plan, actions: RowAction[]): void {
+  add(selectedPlan: Plan, actions: RowAction[]): void {
     const byTarget = Map.groupBy(actions, (action) => action.target);
     if (
       TARGETS.some(
@@ -505,7 +508,7 @@ class RunPlan {
           CONFIG.max_actions_per_destination,
       )
     ) {
-      this.#cut.push(plan.key);
+      this.#cut.push(selectedPlan.key);
       return;
     }
     for (const [target, targetActions] of byTarget) this.#counts[target] += targetActions.length;
@@ -513,11 +516,11 @@ class RunPlan {
       ...actions.map((action, index) => ({
         ...action,
         index,
-        key: plan.key,
+        key: selectedPlan.key,
         planIndex: this.#plans.length,
       })),
     );
-    this.#plans.push(plan);
+    this.#plans.push(selectedPlan);
   }
 
   items(): N8nItem<Action | PlanSummary>[] {

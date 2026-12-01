@@ -8,6 +8,9 @@ workflows/canvas.local.yml
 node_modules
 workflows/build
 
+# Cache directories and files
+.eslintcache
+
 # Finalized workflows, but allow encrypted version
 workflows/dist/*.json
 !workflows/dist/*.sops.json
