@@ -138,7 +138,7 @@ services:
       SANDBOX_API_RUNNER_CONTROL_GRPC_TLS_KEY_FILE: /tls/api/control-grpc-api-client.key
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
-      - /var/lib/n8n-sandbox-api:rw,noexec,nosuid,size=32m,uid=100,gid=101
+      - /var/lib/n8n-sandbox-api:rw,noexec,nosuid,size=32m,uid=101,gid=102
     volumes:
       - sandbox-tls:/tls:ro
     depends_on:
