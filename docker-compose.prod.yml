@@ -14,3 +14,27 @@ services:
       N8N_EDITOR_BASE_URL: https://n8n.pastelpink.dev/
       N8N_WEBHOOK_URL: https://n8n-webhooks.taile2ba99.ts.net/
       N8N_PROXY_HOPS: "1"
+      N8N_METRICS: "true"
+    networks:
+      - metrics_scrape
+
+  ntfy:
+    environment:
+      NTFY_METRICS_LISTEN_HTTP: :9090
+    networks:
+      - metrics_scrape
+      - metrics_alerts
+
+  tailscale:
+    environment:
+      TS_ENABLE_METRICS: "true"
+      TS_LOCAL_ADDR_PORT: 0.0.0.0:9002
+    networks:
+      - default
+      - metrics_scrape
+
+networks:
+  metrics_scrape:
+    external: true
+  metrics_alerts:
+    external: true
