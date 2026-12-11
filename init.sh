@@ -124,6 +124,7 @@ generate N8N_ENCRYPTION_KEY 32
 generate POSTGRES_PASSWORD 32
 generate N8N_DB_PASSWORD 32
 generate BORGMATIC_DB_PASSWORD 32
+generate POSTGRES_EXPORTER_PASSWORD 32
 generate N8N_RUNNERS_AUTH_TOKEN 32
 
 generate SANDBOX_API_KEY 24
@@ -137,8 +138,10 @@ put BORG_SSH_KEY "${EXISTING[BORG_SSH_KEY]:-$(openssl genpkey -algorithm ed25519
 generate NTFY_DB_PASSWORD 32
 generate NTFY_DEVICES_PASSWORD 32
 generate NTFY_N8N_PASSWORD 32
+generate NTFY_ALERTMANAGER_PASSWORD 32
 put NTFY_DEVICES_PASSWORD_HASH "${EXISTING[NTFY_DEVICES_PASSWORD_HASH]:-$(mkpasswd -m bcrypt -R 10 -s <<<"${SECRETS[NTFY_DEVICES_PASSWORD]}")}"
 put NTFY_N8N_PASSWORD_HASH "${EXISTING[NTFY_N8N_PASSWORD_HASH]:-$(mkpasswd -m bcrypt -R 10 -s <<<"${SECRETS[NTFY_N8N_PASSWORD]}")}"
+put NTFY_ALERTMANAGER_PASSWORD_HASH "${EXISTING[NTFY_ALERTMANAGER_PASSWORD_HASH]:-$(mkpasswd -m bcrypt -R 10 -s <<<"${SECRETS[NTFY_ALERTMANAGER_PASSWORD]}")}"
 
 ask TS_AUTHKEY 'Tailscale Auth Key' local-tailscale-auth-key
 ask CLOUDFLARE_API_TOKEN 'Cloudflare API Token' local-cloudflare-api-token
@@ -148,6 +151,7 @@ ask HEALTHCHECKS_URL 'Healthchecks Ping URL' local-healthchecks-url
 ask NTFY_BASE_URL 'ntfy Server URL' local-ntfy-base-url
 ask NTFY_TOPIC 'ntfy Topic' local-ntfy-topic
 ask NTFY_ALERT_TOPIC 'ntfy Alert Topic' local-ntfy-alert-topic
+ask NTFY_METRICS_TOPIC 'ntfy Metrics Topic' local-alerts
 
 if [[ -n $LOCAL ]]; then
 	(

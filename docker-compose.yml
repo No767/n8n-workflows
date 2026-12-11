@@ -210,12 +210,14 @@ services:
       N8N_PASSWORD_FILE: /run/secrets/n8nDbPassword
       BORGMATIC_PASSWORD_FILE: /run/secrets/borgmaticDbPassword
       NTFY_PASSWORD_FILE: /run/secrets/ntfyDbPassword
+      POSTGRES_EXPORTER_PASSWORD_FILE: /run/secrets/postgresExporterPassword
       POSTGRES_PASSWORD_FILE: /run/secrets/postgresPassword
     secrets:
       - postgresPassword
       - n8nDbPassword
       - borgmaticDbPassword
       - ntfyDbPassword
+      - postgresExporterPassword
     command: postgres -c hba_file=/etc/postgresql/pg_hba.conf
     networks:
       - db-bridge
@@ -340,6 +342,8 @@ secrets:
     environment: SANDBOX_API_KEY
   ntfyDbPassword:
     environment: NTFY_DB_PASSWORD
+  postgresExporterPassword:
+    environment: POSTGRES_EXPORTER_PASSWORD
 
 configs:
   ntfyServer:
@@ -348,11 +352,14 @@ configs:
       auth-users:
         - "devices:${NTFY_DEVICES_PASSWORD_HASH}:user"
         - "n8n:${NTFY_N8N_PASSWORD_HASH}:user"
+        - "alertmanager:${NTFY_ALERTMANAGER_PASSWORD_HASH}:user"
       auth-access:
         - "devices:${NTFY_TOPIC}:ro"
         - "devices:${NTFY_ALERT_TOPIC}:ro"
+        - "devices:${NTFY_METRICS_TOPIC}:ro"
         - "n8n:${NTFY_TOPIC}:wo"
         - "n8n:${NTFY_ALERT_TOPIC}:wo"
+        - "alertmanager:${NTFY_METRICS_TOPIC}:wo"
 
 volumes:
   database:

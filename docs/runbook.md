@@ -11,6 +11,7 @@ You need these on the server:
 - Sysbox, which registers the `sysbox-runc` runtime with Docker.
 - `sops` at `/usr/local/bin/sops`, plus `age`, `jq`, and `git`.
 - `yq` v4 from https://github.com/mikefarah/yq at `/usr/local/bin/yq`. Debian's `yq` package is a different tool and doesn't work.
+- The metrics stack, running. It creates the `metrics_scrape` and `metrics_alerts` networks that this stack joins.
 
 You also need:
 
@@ -76,6 +77,7 @@ Do these steps once.
    - **ntfy Server URL**: `http://ntfy`.
    - **ntfy Topic**: the topic for reminders, such as `canvas`.
    - **ntfy Alert Topic**: the topic for failure alerts, such as `canvas-alerts`.
+   - **ntfy Metrics Topic**: the topic for Alertmanager's alerts, such as `metrics-alerts`.
 
    If `secrets.sops.yml` already has every value, run `sops updatekeys secrets.sops.yml` instead.
 
@@ -208,35 +210,45 @@ Do these steps once, after the stack is up.
 
 ## Set up ntfy
 
-ntfy sends the Canvas reminders and failure alerts to your phone and other devices. Do these steps once, after the stack is up.
+ntfy sends the Canvas reminders, the Canvas failure alerts, and Alertmanager's alerts to your phone and other devices. Do these steps once, after the stack is up.
 
-1. If the server ran before ntfy existed, do [Add ntfy to a running server](#add-ntfy-to-a-running-server) first.
+> [!NOTE]
+> If the server ran before ntfy existed, do [Add ntfy to a running server](#add-ntfy-to-a-running-server) first. If ntfy ran before the metrics topic existed, do [Add the metrics topic to a running server](#add-the-metrics-topic-to-a-running-server) first.
 
-2. On your machine, print the password for the `devices` user and the two topics:
+1. On your machine, print the password for the `devices` user and the three topics:
 
    ```sh
    sops decrypt --extract '["NTFY_DEVICES_PASSWORD"]' secrets.sops.yml
    sops decrypt --extract '["NTFY_TOPIC"]' secrets.sops.yml
    sops decrypt --extract '["NTFY_ALERT_TOPIC"]' secrets.sops.yml
+   sops decrypt --extract '["NTFY_METRICS_TOPIC"]' secrets.sops.yml
    ```
 
-3. On each device, install the ntfy app. Tap **+** and enter the reminder topic. Turn on **Use another server** and enter `https://n8n-webhooks.taile2ba99.ts.net`. Tap **Subscribe**. At the login prompt, enter `devices` and the password.
+2. On each device, install the ntfy app. Tap **+** and enter the reminder topic. Turn on **Use another server** and enter `https://n8n-webhooks.taile2ba99.ts.net`. Tap **Subscribe**. At the login prompt, enter `devices` and the password.
 
-4. Subscribe to the alert topic the same way. The app doesn't ask for the login again.
+3. Subscribe to the alert topic and the metrics topic the same way. The app doesn't ask for the login again.
 
-5. On your machine, print the password for the `n8n` user:
+4. On your machine, print the password for the `n8n` user:
 
    ```sh
    sops decrypt --extract '["NTFY_N8N_PASSWORD"]' secrets.sops.yml
    ```
 
-6. On the server, send a test message. Replace `<topic>` with the reminder topic. At the `Enter Password:` prompt, paste the password.
+5. On the server, send a test message. Replace `<topic>` with the reminder topic. At the `Enter Password:` prompt, paste the password.
 
    ```sh
    sudo docker exec -it n8n_ntfy ntfy publish --user n8n http://localhost/<topic> "Test from the server"
    ```
 
    Each device shows the message.
+
+6. On your machine, print the password for the `alertmanager` user:
+
+   ```sh
+   sops decrypt --extract '["NTFY_ALERTMANAGER_PASSWORD"]' secrets.sops.yml
+   ```
+
+   Give Alertmanager the password and the URL `http://ntfy/<topic>?template=alertmanager`. Replace `<topic>` with the metrics topic.
 
 7. If the Canvas workflows already run on the server, create the ntfy credential from [Values for canvas.sops.yml](#values-for-canvassopsyml). Then do [Change an id](#change-an-id).
 
@@ -285,6 +297,79 @@ ntfy sends the Canvas reminders and failure alerts to your phone and other devic
    	sops exec-env /opt/n8n-workflows/secrets.sops.yml \
    	"docker compose -f /opt/n8n-workflows/docker-compose.prod.yml up -d --wait --force-recreate nginx"
    ```
+
+### Add the metrics topic to a running server
+
+1. On your machine, run `./init.sh`. It generates the `alertmanager` user's password and asks only for **ntfy Metrics Topic**. Put the new `secrets.sops.yml` on the server.
+
+2. On the server, start the stack and recreate ntfy:
+
+   ```sh
+   git -C /opt/n8n-workflows pull
+   sudo /opt/n8n-workflows/run.sh
+   sudo SOPS_AGE_KEY_CMD='systemd-creds decrypt /etc/credstore.encrypted/age.key' \
+   	sops exec-env /opt/n8n-workflows/secrets.sops.yml \
+   	"docker compose -f /opt/n8n-workflows/docker-compose.prod.yml up -d --wait --force-recreate ntfy"
+   ```
+
+3. Do steps 1, 3, and 6 of [Set up ntfy](#set-up-ntfy).
+
+## Set up the Postgres exporter
+
+The Postgres exporter logs in as the `postgres_exporter` database role. The role can read statistics and settings, but not the rows in the `n8n` and `ntfy` databases. Do these steps once, after the stack is up.
+
+> [!NOTE]
+> If the database existed before the `postgres_exporter` role existed, do [Add postgres_exporter to a running server](#add-postgres_exporter-to-a-running-server) first.
+
+1. On your machine, print the password for the `postgres_exporter` database role:
+
+   ```sh
+   sops decrypt --extract '["POSTGRES_EXPORTER_PASSWORD"]' secrets.sops.yml
+   ```
+
+2. Give the password to the Postgres exporter, then start the exporter.
+
+3. On the server, count the exporter's connections:
+
+   ```sh
+   sudo docker exec n8n_database psql --username=postgres --dbname=postgres --tuples-only \
+   	--command="SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres_exporter'"
+   ```
+
+   It prints `1`, or `2` during a scrape. If it prints `0`, the exporter can't log in. See [When something breaks](#when-something-breaks).
+
+### Add postgres_exporter to a running server
+
+1. On your machine, run `./init.sh`. It generates `POSTGRES_EXPORTER_PASSWORD` and asks for nothing. Put the new `secrets.sops.yml` on the server. Don't run `run.sh` yet.
+
+2. On your machine, print the password for the `postgres_exporter` database role:
+
+   ```sh
+   sops decrypt --extract '["POSTGRES_EXPORTER_PASSWORD"]' secrets.sops.yml
+   ```
+
+3. On the server, open psql:
+
+   ```sh
+   sudo docker exec -it n8n_database psql --username=postgres --dbname=postgres
+   ```
+
+   Run these statements. At the `\password` prompt, paste the password.
+
+   ```sql
+   CREATE ROLE postgres_exporter LOGIN CONNECTION LIMIT 3 IN ROLE pg_monitor;
+   GRANT CONNECT ON DATABASE postgres TO postgres_exporter;
+   \password postgres_exporter
+   ```
+
+4. On the server, recreate the database so it reads the new `pg_hba.conf` line:
+
+   ```sh
+   git -C /opt/n8n-workflows pull
+   sudo /opt/n8n-workflows/run.sh
+   ```
+
+   Compose recreates the database because its secrets changed.
 
 ## Deploy the Canvas workflows
 
@@ -511,7 +596,7 @@ Compose recreates only the containers whose config or image changed.
 
 On your machine, run `./init.sh` again. It keeps the existing values and only generates or asks for missing ones.
 
-To replace the Tailscale auth key, the Cloudflare API token, the BorgBase repository URL or host key, the Healthchecks ping URL, or the ntfy server URL or topics, run `./init.sh --rotate-tokens`. It asks for all eight again. Press enter at a prompt to keep the current value.
+To replace the Tailscale auth key, the Cloudflare API token, the BorgBase repository URL or host key, the Healthchecks ping URL, or the ntfy server URL or topics, run `./init.sh --rotate-tokens`. It asks for all nine again. Press enter at a prompt to keep the current value.
 
 To replace the runner, sandbox, and SearXNG keys, run `./init.sh --rotate`. After you deploy the new file, force-recreate the containers so they read the new values.
 
@@ -593,40 +678,44 @@ Keep `secrets.sops.yml`, the exported repository key, and your own age key somew
 
 ## When something breaks
 
-| Symptom                                                                   | Fix                                                                                                                                                                           |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `error: run as root via sudo`                                             | Run `sudo ./run.sh`.                                                                                                                                                          |
-| `error: ... secrets.sops.yml not found`                                   | Do steps 4 and 5 of the setup.                                                                                                                                                |
-| `error: sysbox-runc isn't a registered docker runtime`                    | Install Sysbox, then run `sudo systemctl restart docker`.                                                                                                                     |
-| sops can't decrypt `secrets.sops.yml`                                     | Check that `.sops.yaml` has the server's public key and that `sops updatekeys secrets.sops.yml` ran after you added it.                                                       |
-| `run.sh` fails because a container is unhealthy                           | Read that container's logs with `sudo docker logs <container>`.                                                                                                               |
-| nginx restarts over and over with `cannot load certificate`               | Run `sudo systemctl start n8n-certs.service`, then `run.sh`.                                                                                                                  |
-| The editor doesn't load                                                   | Read `systemctl status tailscale-serve.service` on the server. Check that the DNS record matches `tailscale ip -4`.                                                           |
-| A webhook returns 404                                                     | The path must start with `/webhook/`.                                                                                                                                         |
-| A webhook returns 405 or 429                                              | Webhooks accept only `POST` (405). A client that sends more than 5 requests a second, after a burst of 10, hits the rate limit (429).                                         |
-| The webhook host doesn't respond                                          | Read `sudo docker logs n8n_tailscale`. Check that the tailnet policy allows Funnel for `n8n-webhooks`.                                                                        |
-| Certificate renewal fails                                                 | Read `journalctl -u n8n-certs.service`. Check that the Cloudflare token can still edit DNS for `pastelpink.dev`.                                                              |
-| `n8n-borgmatic.service` failed                                            | Read `journalctl -u n8n-borgmatic.service`, then find the error below.                                                                                                        |
-| `network n8n_db-bridge declared as external, but could not be found`      | The stack isn't up. Run `run.sh`.                                                                                                                                             |
-| `Host key verification failed.`                                           | Redo the host key check in setup step 4. Run `./init.sh --rotate-tokens` and paste the new line at **BorgBase Host Key**.                                                     |
-| `Permission denied (publickey)`                                           | Do step 3 of [Set up backups](#set-up-backups).                                                                                                                               |
-| `Failed to create/acquire the lock`                                       | If `systemctl is-active n8n-borgmatic.service` prints `inactive` or `failed`, run `borgmatic break-lock`.                                                                     |
-| `pg_hba.conf rejects connection for host ..., user "borgmatic"`           | Run `run.sh`.                                                                                                                                                                 |
-| `pg_dump: error: ... password authentication failed for user "borgmatic"` | Do step 2 of [Set up backups](#set-up-backups).                                                                                                                               |
-| `error: yq is required`                                                   | Install `yq` v4. See [Before you start](#before-you-start).                                                                                                                   |
-| `error: mkpasswd is required`                                             | Run `sudo apt install whois`.                                                                                                                                                 |
-| `n8n_ntfy` logs show `password authentication failed for user "ntfy"`     | Do steps 2 and 3 of [Add ntfy to a running server](#add-ntfy-to-a-running-server).                                                                                            |
-| The ntfy app shows 401 or asks for the login again                        | Enter `devices` and `NTFY_DEVICES_PASSWORD` from `secrets.sops.yml`.                                                                                                          |
-| **ntfy schedule**, **ntfy cancel**, or **ntfy alert** returns 403         | Check that the ntfy credential's **User** is `n8n` and its **Password** is `NTFY_N8N_PASSWORD`. If you changed a topic, recreate ntfy. See [Change secrets](#change-secrets). |
-| The ntfy app doesn't connect                                              | Read `sudo docker logs n8n_nginx`. Check that the tailnet policy allows Funnel for `n8n-webhooks`.                                                                            |
-| `error: ... canvas.sops.json not found, run workflows/build.sh first`     | Do steps 1 and 2 of [Deploy changed workflows](#deploy-changed-workflows), then pull on the server.                                                                           |
-| `error: the config is missing asana.fields`                               | Run `workflows/init.sh`. See [Add Status and Priority to running workflows](#add-status-and-priority-to-running-workflows).                                                   |
-| `error: the config is missing <values>`                                   | Fill in the listed values. See [Values for canvas.sops.yml](#values-for-canvassopsyml).                                                                                       |
-| `jq: error ...: the Asana project has no <name> field`                    | Add the field. See [Add the Status and Priority fields](#add-the-status-and-priority-fields). Then run `workflows/init.sh` again.                                             |
-| `jq: error ...: the <name> field has no "<option>" option`                | Add the option, or rename it to the name in the error. Then run `workflows/init.sh` again.                                                                                    |
-| `error: couldn't read the custom fields of Asana project <gid>`           | Check the token and the **Asana Project ID**. Then run `workflows/init.sh` again.                                                                                             |
-| `last_error` in `canvas_ledger` shows a `400` error about a custom field  | Do [Change an id](#change-an-id).                                                                                                                                             |
-| `error: tsc not found, run aube install first`                            | Run `aube install` in `workflows/`.                                                                                                                                           |
-| sops can't decrypt `canvas.sops.json` on the server                       | Check that `.sops.yaml` lists the server's key for `\.sops\.json$`, then rebuild.                                                                                             |
-| Canvas Init fails with `... is missing columns: ...`                      | Add the listed columns in **Overview > Data tables**. Then run Canvas Init with **Execute workflow**.                                                                         |
-| A Canvas workflow fails with a credential or data table error             | Check the ids in [Values for canvas.sops.yml](#values-for-canvassopsyml), then do [Change an id](#change-an-id).                                                              |
+| Symptom                                                                                | Fix                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error: run as root via sudo`                                                          | Run `sudo ./run.sh`.                                                                                                                                                                                                                                                            |
+| `error: ... secrets.sops.yml not found`                                                | Do steps 4 and 5 of the setup.                                                                                                                                                                                                                                                  |
+| `error: sysbox-runc isn't a registered docker runtime`                                 | Install Sysbox, then run `sudo systemctl restart docker`.                                                                                                                                                                                                                       |
+| sops can't decrypt `secrets.sops.yml`                                                  | Check that `.sops.yaml` has the server's public key and that `sops updatekeys secrets.sops.yml` ran after you added it.                                                                                                                                                         |
+| `run.sh` fails because a container is unhealthy                                        | Read that container's logs with `sudo docker logs <container>`.                                                                                                                                                                                                                 |
+| nginx restarts over and over with `cannot load certificate`                            | Run `sudo systemctl start n8n-certs.service`, then `run.sh`.                                                                                                                                                                                                                    |
+| The editor doesn't load                                                                | Read `systemctl status tailscale-serve.service` on the server. Check that the DNS record matches `tailscale ip -4`.                                                                                                                                                             |
+| A webhook returns 404                                                                  | The path must start with `/webhook/`.                                                                                                                                                                                                                                           |
+| A webhook returns 405 or 429                                                           | Webhooks accept only `POST` (405). A client that sends more than 5 requests a second, after a burst of 10, hits the rate limit (429).                                                                                                                                           |
+| The webhook host doesn't respond                                                       | Read `sudo docker logs n8n_tailscale`. Check that the tailnet policy allows Funnel for `n8n-webhooks`.                                                                                                                                                                          |
+| Certificate renewal fails                                                              | Read `journalctl -u n8n-certs.service`. Check that the Cloudflare token can still edit DNS for `pastelpink.dev`.                                                                                                                                                                |
+| `n8n-borgmatic.service` failed                                                         | Read `journalctl -u n8n-borgmatic.service`, then find the error below.                                                                                                                                                                                                          |
+| `network metrics_<name> declared as external, but could not be found`                  | The metrics stack isn't up. Start it, then run `run.sh`.                                                                                                                                                                                                                        |
+| `network n8n_db-bridge declared as external, but could not be found`                   | The stack isn't up. Run `run.sh`.                                                                                                                                                                                                                                               |
+| `Host key verification failed.`                                                        | Redo the host key check in setup step 4. Run `./init.sh --rotate-tokens` and paste the new line at **BorgBase Host Key**.                                                                                                                                                       |
+| `Permission denied (publickey)`                                                        | Do step 3 of [Set up backups](#set-up-backups).                                                                                                                                                                                                                                 |
+| `Failed to create/acquire the lock`                                                    | If `systemctl is-active n8n-borgmatic.service` prints `inactive` or `failed`, run `borgmatic break-lock`.                                                                                                                                                                       |
+| `pg_hba.conf rejects connection for host ..., user "borgmatic"`                        | Run `run.sh`.                                                                                                                                                                                                                                                                   |
+| `pg_dump: error: ... password authentication failed for user "borgmatic"`              | Do step 2 of [Set up backups](#set-up-backups).                                                                                                                                                                                                                                 |
+| `error: yq is required`                                                                | Install `yq` v4. See [Before you start](#before-you-start).                                                                                                                                                                                                                     |
+| `error: mkpasswd is required`                                                          | Run `sudo apt install whois`.                                                                                                                                                                                                                                                   |
+| `n8n_ntfy` logs show `password authentication failed for user "ntfy"`                  | Do steps 2 and 3 of [Add ntfy to a running server](#add-ntfy-to-a-running-server).                                                                                                                                                                                              |
+| The ntfy app shows 401 or asks for the login again                                     | Enter `devices` and `NTFY_DEVICES_PASSWORD` from `secrets.sops.yml`.                                                                                                                                                                                                            |
+| **ntfy schedule**, **ntfy cancel**, or **ntfy alert** returns 403                      | Check that the ntfy credential's **User** is `n8n` and its **Password** is `NTFY_N8N_PASSWORD`. If you changed a topic, recreate ntfy. See [Change secrets](#change-secrets).                                                                                                   |
+| The ntfy app doesn't connect                                                           | Read `sudo docker logs n8n_nginx`. Check that the tailnet policy allows Funnel for `n8n-webhooks`.                                                                                                                                                                              |
+| `pg_hba.conf rejects connection for host ..., user "postgres_exporter"`                | Run `run.sh`.                                                                                                                                                                                                                                                                   |
+| `n8n_database` logs show `password authentication failed for user "postgres_exporter"` | Check that the exporter uses `POSTGRES_EXPORTER_PASSWORD` from `secrets.sops.yml`. If it does, do steps 2 and 3 of [Add postgres_exporter to a running server](#add-postgres_exporter-to-a-running-server). If the role already exists, run only `\password postgres_exporter`. |
+| `n8n_database` logs show `too many connections for role "postgres_exporter"`           | Something other than Prometheus is scraping the exporter at the same time. The role allows 3 connections, and the exporter uses 1 plus 1 for each scrape in progress.                                                                                                           |
+| `error: ... canvas.sops.json not found, run workflows/build.sh first`                  | Do steps 1 and 2 of [Deploy changed workflows](#deploy-changed-workflows), then pull on the server.                                                                                                                                                                             |
+| `error: the config is missing asana.fields`                                            | Run `workflows/init.sh`. See [Add Status and Priority to running workflows](#add-status-and-priority-to-running-workflows).                                                                                                                                                     |
+| `error: the config is missing <values>`                                                | Fill in the listed values. See [Values for canvas.sops.yml](#values-for-canvassopsyml).                                                                                                                                                                                         |
+| `jq: error ...: the Asana project has no <name> field`                                 | Add the field. See [Add the Status and Priority fields](#add-the-status-and-priority-fields). Then run `workflows/init.sh` again.                                                                                                                                               |
+| `jq: error ...: the <name> field has no "<option>" option`                             | Add the option, or rename it to the name in the error. Then run `workflows/init.sh` again.                                                                                                                                                                                      |
+| `error: couldn't read the custom fields of Asana project <gid>`                        | Check the token and the **Asana Project ID**. Then run `workflows/init.sh` again.                                                                                                                                                                                               |
+| `last_error` in `canvas_ledger` shows a `400` error about a custom field               | Do [Change an id](#change-an-id).                                                                                                                                                                                                                                               |
+| `error: tsc not found, run aube install first`                                         | Run `aube install` in `workflows/`.                                                                                                                                                                                                                                             |
+| sops can't decrypt `canvas.sops.json` on the server                                    | Check that `.sops.yaml` lists the server's key for `\.sops\.json$`, then rebuild.                                                                                                                                                                                               |
+| Canvas Init fails with `... is missing columns: ...`                                   | Add the listed columns in **Overview > Data tables**. Then run Canvas Init with **Execute workflow**.                                                                                                                                                                           |
+| A Canvas workflow fails with a credential or data table error                          | Check the ids in [Values for canvas.sops.yml](#values-for-canvassopsyml), then do [Change an id](#change-an-id).                                                                                                                                                                |
