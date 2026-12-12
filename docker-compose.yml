@@ -13,7 +13,7 @@ services:
   n8n:
     <<: *hard
     container_name: n8n
-    image: docker.io/n8nio/n8n:3.5.3@sha256:73d85edc6dac487862229d38374895863f83256059500002ecda47114e498636
+    image: docker.io/n8nio/n8n:3.6.2@sha256:e6d17232954915cb69d6dbba17286bdb108a427ea31e550e0dc17dbb4f0f6f14
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: database
@@ -67,7 +67,7 @@ services:
   runners:
     <<: *hard
     container_name: n8n_runners
-    image: ghcr.io/n8n-io/runners:3.5.3@sha256:0501045a5898aa5aaf1eee40288b162f84c98be0eade7d1c5bdf7244d0249e9b
+    image: ghcr.io/n8n-io/runners:3.6.2@sha256:a0c4fe39928da81c825a90d34efba1973e6d0f1a886014f023e60992a267f81c
     environment:
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
 
@@ -89,7 +89,7 @@ services:
 
   sandbox-runner-1:
     container_name: n8n_sandbox_runner_1
-    image: ghcr.io/n8n-io/n8n-sandbox-service-runner-dind:1.18.0@sha256:64c5231857bcf08e9b9adfc716c9f5a462ab1622fa540e5a3d5fded0b3fb71bf
+    image: ghcr.io/n8n-io/n8n-sandbox-service-runner-dind:1.19.0@sha256:2bc1aae09488295fddd29e1af772f4b703a7807c1ab6773b3008d9d4026fd5f4
     environment:
       SANDBOX_RUNNER_DOCKER_SANDBOX_IMAGE: ghcr.io/n8n-io/n8n-sandbox-service-sandbox:1.3.4@sha256:634b2c28f03db91803cc8d0b0a03bbf75f9d5d09b531277ecd5c82877ef7ae5d
       SANDBOX_RUNNER_REGISTRATION_TOKEN: ${SANDBOX_REGISTRATION_TOKEN}
@@ -122,7 +122,7 @@ services:
   sandbox-api:
     <<: *hard
     container_name: n8n_sandbox_api
-    image: ghcr.io/n8n-io/n8n-sandbox-service-api:1.18.0@sha256:5bb9a39d40c9652836600185033becb8e2f5f4f9c8bfa115cb6db68d01329382
+    image: ghcr.io/n8n-io/n8n-sandbox-service-api:1.19.0@sha256:052c3e2eb273d6b001307b878e6b8ce99467b3f18fbfeb810cea9909c92eac86
     environment:
       SANDBOX_API_KEYS: ${SANDBOX_API_KEY}
       SANDBOX_API_RUNNER_REGISTRATION_TOKEN: ${SANDBOX_REGISTRATION_TOKEN}
@@ -156,7 +156,7 @@ services:
   sandbox-certs:
     <<: *hard
     container_name: n8n_sandbox_certs
-    image: ghcr.io/n8n-io/n8n-sandbox-service-api:1.18.0@sha256:5bb9a39d40c9652836600185033becb8e2f5f4f9c8bfa115cb6db68d01329382
+    image: ghcr.io/n8n-io/n8n-sandbox-service-api:1.19.0@sha256:052c3e2eb273d6b001307b878e6b8ce99467b3f18fbfeb810cea9909c92eac86
     user: 0:0
     environment:
       NUM_RUNNERS: "1"
@@ -236,7 +236,7 @@ services:
   ntfy:
     <<: *hard
     container_name: n8n_ntfy
-    image: binwiederhier/ntfy:v2.38.3@sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51
+    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
     init: true
     environment:
       NTFY_AUTH_DEFAULT_ACCESS: deny-all
@@ -267,7 +267,7 @@ services:
   nginx:
     <<: *hard
     container_name: n8n_nginx
-    image: nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
+    image: nginx:1.31.11@sha256:cacb487b866d9ff19a3c0080eff3cd5279eb9fdf7cb87a8d7b2a48670c558d05
     ports:
       - 127.0.0.1:443:443
     cap_add:
@@ -297,7 +297,7 @@ services:
   tailscale:
     <<: *hard
     container_name: n8n_tailscale
-    image: tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c
+    image: tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY}
 
