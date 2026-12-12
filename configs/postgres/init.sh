@@ -40,7 +40,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-EOSQL
 	GRANT CONNECT ON DATABASE n8n TO n8n;
 	GRANT CONNECT ON DATABASE ntfy TO ntfy;
 	GRANT CONNECT ON DATABASE postgres TO postgres_monitor;
-	GRANT CONNECT ON DATABASE postgres TO postgres_exporter;
+	GRANT CONNECT ON DATABASE n8n TO postgres_exporter;
 	GRANT CONNECT ON DATABASE n8n, ntfy TO borgmatic;
 EOSQL
 
