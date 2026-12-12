@@ -123,6 +123,7 @@ services:
     <<: *hard
     container_name: n8n_sandbox_api
     image: ghcr.io/n8n-io/n8n-sandbox-service-api:1.19.0@sha256:052c3e2eb273d6b001307b878e6b8ce99467b3f18fbfeb810cea9909c92eac86
+    user: 100:101
     environment:
       SANDBOX_API_KEYS: ${SANDBOX_API_KEY}
       SANDBOX_API_RUNNER_REGISTRATION_TOKEN: ${SANDBOX_REGISTRATION_TOKEN}
@@ -138,7 +139,7 @@ services:
       SANDBOX_API_RUNNER_CONTROL_GRPC_TLS_KEY_FILE: /tls/api/control-grpc-api-client.key
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
-      - /var/lib/n8n-sandbox-api:rw,noexec,nosuid,size=32m,uid=101,gid=102
+      - /var/lib/n8n-sandbox-api:rw,noexec,nosuid,size=32m,uid=100,gid=101
     volumes:
       - sandbox-tls:/tls:ro
     depends_on:
