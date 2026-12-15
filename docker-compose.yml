@@ -13,7 +13,7 @@ services:
   n8n:
     <<: *hard
     container_name: n8n
-    image: docker.io/n8nio/n8n:3.6.4@sha256:c2539249dee5873adad75a8e4ffb9fbe58e1de9a1ddb92991e50e7fd405c47a0
+    image: docker.io/n8nio/n8n:3.7.0@sha256:45b8f6643c86aec8adacf0e511cebb8410d2f32bddea0edf505b8e181455d9e4
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: database
@@ -67,7 +67,7 @@ services:
   runners:
     <<: *hard
     container_name: n8n_runners
-    image: ghcr.io/n8n-io/runners:3.6.4@sha256:811095c9c7f4ae3fa5ef10d4417afd439f7be85adf79629dec5c0fed943f56e9
+    image: ghcr.io/n8n-io/runners:3.7.0@sha256:0ed306393d542d6791b73e20e4338b614777f68ae276963ee1ed7494656313d6
     environment:
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
 
@@ -298,7 +298,7 @@ services:
   tailscale:
     <<: *hard
     container_name: n8n_tailscale
-    image: tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY}
 
