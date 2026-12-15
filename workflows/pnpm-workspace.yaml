@@ -4,4 +4,5 @@
 trustLockfile: true
 
 # Use GVS to heavily speed up dependencies
-enableGlobalVirtualStore: true
+virtualStoreType: global
+addMissingPeerTypes: true
