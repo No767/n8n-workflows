@@ -13,7 +13,7 @@ services:
   certs:
     <<: *hard
     container_name: n8n_certs
-    image: certbot/dns-cloudflare:v5.12.0@sha256:6f4e0deeddedbff99d785a14a65fbe1e3e1a5d0486f8ad270a49a8d4113f2d0a
+    image: certbot/dns-cloudflare:v5.12.1@sha256:bdc6f1fc86e60a534cafb5720b507b1534445662b900e8265a1fb293bd5d97fc
     command: |
       certonly --non-interactive --agree-tos --register-unsafely-without-email
       --dns-cloudflare --dns-cloudflare-credentials=/run/secrets/cloudflare.ini
