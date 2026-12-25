@@ -13,7 +13,7 @@ services:
   borgmatic:
     <<: *hard
     container_name: n8n_borgmatic
-    image: ghcr.io/borgmatic-collective/borgmatic:2.2.2@sha256:66da4e0545e884feb48aea663326be6b64eeebe76714449a633796d06904e95b
+    image: ghcr.io/borgmatic-collective/borgmatic:2.2.3@sha256:706e759901ffe740e374ebc5d5cc9fcb6629e63b56cc845ad88097c45e00ee1e
     entrypoint: borgmatic
     environment:
       BORG_REPO: ${BORG_REPO}
